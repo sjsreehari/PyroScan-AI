@@ -2,7 +2,7 @@
 
 Forest fire danger for any place on Earth, next to every fire satellites saw in the last 24 hours.
 
-**Live: LIVE_URL**
+**Live: https://pyroscan-ai.vercel.app**
 
 ![PyroScan showing a world map of fire detections beside a fire danger sign](docs/screenshot.jpg)
 
@@ -72,7 +72,7 @@ npm run dev
 
 ## Version 1
 
-The first version was a hackathon project: a Python multi-agent system that asked a language model for each rating. It is kept at the tag [`v1-hackathon`](https://github.com/sjsreehari/PyroScan-AI/tree/v1-hackathon). Version 2 replaces the model's judgement with a published index, so the same weather always gives the same rating.
+The first version was a hackathon project: a Python multi-agent system that asked a language model for each rating. Its code is still in the history, [at commit 3021461](https://github.com/sjsreehari/PyroScan-AI/tree/3021461). Version 2 replaces the model's judgement with a published index, so the same weather always gives the same rating.
 
 ## Credits
 
