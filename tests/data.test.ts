@@ -54,6 +54,7 @@ describe("fires", () => {
     const cells: Cell[] = [[179.9, 0, 3, 1], [-179.9, 0, 4, 1], [170, 0, 9, 1]];
     expect(firesNear(cells, 0, 180)).toBe(7);
   });
+  it("accepts a file with no rows", () => expect(addCsv(csv.split("\n")[0], new Map())).toEqual({ newest: "", rows: 0, kept: 0 }));
   it("rejects a file that isn't the one we know", () => expect(() => addCsv("<html>", new Map())).toThrow());
 });
 

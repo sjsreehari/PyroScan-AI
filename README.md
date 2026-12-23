@@ -36,7 +36,7 @@ The code is in [`src/lib/fwi.ts`](src/lib/fwi.ts). Tests check it against the wo
 ```mermaid
 flowchart LR
   subgraph Satellite
-    S1["Ingest<br>NASA FIRMS, 2 satellites"] --> S2["Filter<br>drop low confidence"] --> S3["Grid<br>quarter-degree cells"]
+    S1["Ingest<br>NASA FIRMS, 3 satellites"] --> S2["Filter<br>drop low confidence"] --> S3["Grid<br>quarter-degree cells"]
   end
   subgraph Weather
     W1["Ingest<br>Open-Meteo, 90 days hourly"] --> W2["Reduce<br>local noon readings"] --> W3["Model<br>Fire Weather Index"]
@@ -84,6 +84,6 @@ The first version was a hackathon project: a Python multi-agent system that aske
 
 Built by [Sreehari S J](https://github.com/sjsreehari) and [Aromal S](https://github.com/DeveloperAromal).
 
-Fire data: NASA FIRMS (VIIRS on Suomi NPP and NOAA-20). Weather: [Open-Meteo](https://open-meteo.com/), CC BY 4.0, free for non-commercial use. Land shapes: Natural Earth.
+Fire data: NASA FIRMS (VIIRS on Suomi NPP, NOAA-20 and NOAA-21). Weather: [Open-Meteo](https://open-meteo.com/), CC BY 4.0, free for non-commercial use. Land shapes: Natural Earth.
 
 Licensed under [Apache 2.0](LICENSE).

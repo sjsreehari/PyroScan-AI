@@ -3,6 +3,7 @@ const BASE = "https://firms.modaps.eosdis.nasa.gov/data/active_fire";
 const SOURCES = [
   { satellite: "Suomi NPP", url: `${BASE}/suomi-npp-viirs-c2/csv/SUOMI_VIIRS_C2_Global_24h.csv` },
   { satellite: "NOAA-20", url: `${BASE}/noaa-20-viirs-c2/csv/J1_VIIRS_C2_Global_24h.csv` },
+  { satellite: "NOAA-21", url: `${BASE}/noaa-21-viirs-c2/csv/J2_VIIRS_C2_Global_24h.csv` },
 ];
 
 export const RADIUS_KM = 100;
@@ -54,8 +55,11 @@ async function download(): Promise<Fires> {
     }
   }));
   const grid = new Map<string, Bucket>();
-  const sources = files.map(({ satellite, csv, ms }): Source =>
-    csv === null ? { satellite, ok: false, rows: 0, kept: 0, ms, newest: "" } : { satellite, ok: true, ms, ...addCsv(csv, grid) });
+  const sources = files.map(({ satellite, csv, ms }): Source => {
+    const read = csv === null ? { rows: 0, kept: 0, newest: "" } : addCsv(csv, grid);
+    // NASA serves a file with only a header when a satellite has sent nothing for a day.
+    return { satellite, ok: read.rows > 0, ms, ...read };
+  });
   if (!sources.some((s) => s.ok)) throw new Error("No fire data source answered");
   const cells = [...grid.values()].map((b): Cell => [+(b.lon / b.n).toFixed(2), +(b.lat / b.n).toFixed(2), b.n, Math.round(b.frp)]);
   return { updated: sources.map((s) => s.newest).sort().at(-1)!, fetched: new Date().toISOString(), sources, count: sources.reduce((a, s) => a + s.kept, 0), cells };

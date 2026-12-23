@@ -92,6 +92,7 @@ export default function Dashboard() {
 
   const high = regions?.filter((r) => ["high", "very-high", "extreme"].includes(r.today.rating)).length;
   const strongest = fires?.cells.reduce((a, c) => Math.max(a, c[3]), 0);
+  const silent = fires?.sources.filter((s) => !s.ok).map((s) => s.satellite) ?? [];
   const smooth = () => (matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth") as ScrollBehavior;
 
   return (
@@ -101,8 +102,8 @@ export default function Dashboard() {
           <h1>Global wildfire monitor</h1>
           <p>Satellite fire detections and fire danger for any place on Earth.</p>
         </div>
-        <p className="live" role="status"><i className={fires && regions ? "up" : firesDown || regionsDown ? "down" : "wait"} />
-          {firesDown && regionsDown ? "Data feeds are offline" : firesDown ? "Fire feed offline, ratings working" : regionsDown ? "Weather feed offline, fires working" : fires && regions ? "All feeds working" : "Connecting to data feeds"}</p>
+        <p className="live" role="status"><i className={fires && regions ? (silent.length ? "part" : "up") : firesDown || regionsDown ? "down" : "wait"} />
+          {firesDown && regionsDown ? "Data feeds are offline" : firesDown ? "Fire feed offline, ratings working" : regionsDown ? "Weather feed offline, fires working" : fires && regions ? (silent.length ? `No data from ${silent.join(" or ")} today, other feeds working` : "All feeds working") : "Connecting to data feeds"}</p>
       </section>
 
       <dl className="stats wrap">

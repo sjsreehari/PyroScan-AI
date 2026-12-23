@@ -66,7 +66,7 @@ export default function WorldMap({ cells, markers, chosen, onPick, onPoint }: Pr
       if (!p || p[0] < -9 || p[1] < -9 || p[0] > size.w + 9 || p[1] > size.h + 9) continue;
       const heat = frp < 15 ? 0 : frp < 50 ? 1 : frp < 200 ? 2 : 3;
       ctx.fillStyle = HEAT[heat];
-      ctx.globalAlpha = Math.min(0.85, 0.4 + n / 60);
+      ctx.globalAlpha = Math.min(0.6, 0.26 + n / 110);
       ctx.beginPath(); ctx.arc(p[0], p[1], z * Math.min(3.6, 0.75 + Math.sqrt(n) * 0.22 + heat * 0.2), 0, 7); ctx.fill();
     }
     ctx.globalAlpha = 1; ctx.globalCompositeOperation = "source-over";

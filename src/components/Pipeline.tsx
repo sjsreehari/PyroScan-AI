@@ -6,7 +6,7 @@ import { RATINGS } from "@/lib/rating";
 import type { Assessment } from "@/lib/weather";
 
 export type Weather = { ms: number; places: number; days: number };
-type Node = { id: string; icon: LucideIcon; name: string; value: string; unit: string; note: string; ok: boolean | null; about: string; file: string };
+type Node = { id: string; icon: LucideIcon; name: string; value: string; unit: string; note: string; ok: boolean | null; about: string; file: string; list?: string[] };
 
 const num = (n: number) => n.toLocaleString("en");
 const secs = (ms: number) => (ms < 1000 ? `${ms} ms` : `${(ms / 1000).toFixed(1)} s`);
@@ -21,7 +21,7 @@ export default function Pipeline({ fires, firesDown, regions, regionsDown, weath
 
   const lanes: { name: string; nodes: Node[] }[] = [
     { name: "Satellite", nodes: [
-      { id: "ingest", icon: Satellite, name: "Ingest", value: v(f, num(rows)), unit: "rows", ok: f && fires!.sources.every((s) => s.ok), note: fires ? `${fires.sources.filter((s) => s.ok).map((s) => s.satellite).join(" and ")}, ${secs(Math.max(...fires.sources.map((s) => s.ms)))}` : "", about: "Downloads the last 24 hours of fire detections from NASA FIRMS. Two satellites are fetched side by side, so the map still works if one feed is down.", file: "src/lib/fires.ts" },
+      { id: "ingest", icon: Satellite, name: "Ingest", value: v(f, num(rows)), unit: "rows", ok: f && fires!.sources.every((s) => s.ok), note: fires ? `${fires.sources.filter((s) => s.ok).length} of ${fires.sources.length} satellites, ${secs(Math.max(...fires.sources.map((s) => s.ms)))}` : "", list: fires?.sources.map((s) => `${s.satellite}: ${s.ok ? `${num(s.rows)} rows in ${secs(s.ms)}` : "no data right now"}`), about: "Downloads the last 24 hours of fire detections from NASA FIRMS. Three satellites are fetched side by side, so the map still works if one has no data.", file: "src/lib/fires.ts" },
       { id: "filter", icon: Filter, name: "Filter", value: v(f, num(fires?.count ?? 0)), unit: "kept", ok: f, note: fires ? `${num(rows - fires.count)} low-confidence rows dropped` : "", about: "Removes detections that NASA itself marks as low confidence, which are mostly sun glint and warm ground.", file: "src/lib/fires.ts" },
       { id: "grid", icon: Grid3x3, name: "Grid", value: v(f, num(fires?.cells.length ?? 0)), unit: "cells", ok: f, note: "Quarter-degree cells", about: "Groups detections into cells about 28 km across at the equator, keeping the count and the strongest fire power in each. This makes the map light enough for a phone.", file: "src/lib/fires.ts" },
     ] },
@@ -38,7 +38,7 @@ export default function Pipeline({ fires, firesDown, regions, regionsDown, weath
   const all = [...lanes.flatMap((l) => l.nodes), ...out], pick = all.find((n) => n.id === open)!;
   const node = (n: Node) => (
     <button key={n.id} className="node" aria-pressed={n.id === open} onClick={() => setOpen(n.id)}>
-      <span className="node-top"><n.icon aria-hidden="true" />{n.name}<i className={n.ok === null ? "wait" : n.ok ? "up" : "down"} title={n.ok === null ? "Waiting" : n.ok ? "Working" : "Problem"} /></span>
+      <span className="node-top"><n.icon aria-hidden="true" />{n.name}<i className={n.ok === null ? "wait" : n.ok ? "up" : f && n.id === "ingest" ? "part" : "down"} title={n.ok === null ? "Waiting" : n.ok ? "Working" : "Some data missing"} /></span>
       <b>{n.value}</b><small>{n.unit}</small><em>{n.note}</em>
     </button>
   );
@@ -49,7 +49,7 @@ export default function Pipeline({ fires, firesDown, regions, regionsDown, weath
         <div className="join" aria-hidden="true"><ArrowDown /></div>
         <div className="lane out"><h3>Output</h3><div className="nodes">{out.map(node)}</div></div>
       </div>
-      <div className="about" aria-live="polite"><Database aria-hidden="true" /><div><h3>{lanes.find((l) => l.nodes.includes(pick))?.name ?? "Output"}: {pick.name.toLowerCase()}</h3><p>{pick.about}</p><a href={`https://github.com/sjsreehari/PyroScan-AI/blob/main/${pick.file}`}>{pick.file}</a></div></div>
+      <div className="about" aria-live="polite"><Database aria-hidden="true" /><div><h3>{lanes.find((l) => l.nodes.includes(pick))?.name ?? "Output"}: {pick.name.toLowerCase()}</h3><p>{pick.about}</p>{pick.list && <ul>{pick.list.map((l) => <li key={l}>{l}</li>)}</ul>}<a href={`https://github.com/sjsreehari/PyroScan-AI/blob/main/${pick.file}`}>{pick.file}</a></div></div>
     </div>
   );
 }
