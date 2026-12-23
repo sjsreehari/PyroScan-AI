@@ -10,12 +10,13 @@ const CELL = 0.25;
 
 /** Mean longitude, mean latitude, number of detections, strongest fire radiative power (MW). */
 export type Cell = [lon: number, lat: number, count: number, frp: number];
-export type Fires = { updated: string; satellites: string[]; count: number; cells: Cell[] };
+export type Source = { satellite: string; ok: boolean; rows: number; kept: number; ms: number; newest: string };
+export type Fires = { updated: string; fetched: string; sources: Source[]; count: number; cells: Cell[] };
 
 type Bucket = { lon: number; lat: number; n: number; frp: number };
 
-/** Adds one CSV to the grid. Low-confidence detections are left out. Returns the newest time seen. */
-export function addCsv(csv: string, grid: Map<string, Bucket>): string {
+/** Adds one CSV to the grid. Low-confidence detections are left out. */
+export function addCsv(csv: string, grid: Map<string, Bucket>) {
   const lines = csv.trim().split(/\r?\n/);
   const head = lines[0].split(",");
   const col = (name: string) => {
@@ -24,11 +25,12 @@ export function addCsv(csv: string, grid: Map<string, Bucket>): string {
     return i;
   };
   const [LAT, LON, DATE, TIME, CONF, FRP] = ["latitude", "longitude", "acq_date", "acq_time", "confidence", "frp"].map(col);
-  let newest = "";
+  let newest = "", kept = 0;
   for (let i = 1; i < lines.length; i++) {
     const c = lines[i].split(",");
     const lat = Number(c[LAT]), lon = Number(c[LON]);
     if (!Number.isFinite(lat) || !Number.isFinite(lon) || c[CONF]?.startsWith("l")) continue;
+    kept++;
     const key = `${Math.floor(lat / CELL)}:${Math.floor(lon / CELL)}`;
     const b = grid.get(key) ?? { lon: 0, lat: 0, n: 0, frp: 0 };
     b.lon += lon; b.lat += lat; b.n++; b.frp = Math.max(b.frp, Number(c[FRP]) || 0);
@@ -36,26 +38,27 @@ export function addCsv(csv: string, grid: Map<string, Bucket>): string {
     const at = `${c[DATE]}T${c[TIME].padStart(4, "0").replace(/(..)(..)/, "$1:$2")}:00Z`;
     if (at > newest) newest = at;
   }
-  return newest;
+  return { newest, rows: lines.length - 1, kept };
 }
 
 async function download(): Promise<Fires> {
-  const files = await Promise.allSettled(SOURCES.map(async (s) => {
-    const res = await fetch(s.url, { cache: "no-store", signal: AbortSignal.timeout(25_000) });
-    if (!res.ok) throw new Error(`FIRMS answered ${res.status}`);
-    return { satellite: s.satellite, csv: await res.text() };
+  const files = await Promise.all(SOURCES.map(async ({ satellite, url }) => {
+    const start = Date.now();
+    try {
+      const res = await fetch(url, { cache: "no-store", signal: AbortSignal.timeout(25_000) });
+      if (!res.ok) throw new Error(`FIRMS answered ${res.status}`);
+      return { satellite, csv: await res.text(), ms: Date.now() - start };
+    } catch (e) {
+      console.error("fires: source failed", satellite, e);
+      return { satellite, csv: null, ms: Date.now() - start };
+    }
   }));
-  const grid = new Map<string, Bucket>(), satellites: string[] = [];
-  let updated = "";
-  for (const f of files) {
-    if (f.status === "rejected") { console.error("fires: source failed", f.reason); continue; }
-    const at = addCsv(f.value.csv, grid);
-    if (at > updated) updated = at;
-    satellites.push(f.value.satellite);
-  }
-  if (!satellites.length) throw new Error("No fire data source answered");
+  const grid = new Map<string, Bucket>();
+  const sources = files.map(({ satellite, csv, ms }): Source =>
+    csv === null ? { satellite, ok: false, rows: 0, kept: 0, ms, newest: "" } : { satellite, ok: true, ms, ...addCsv(csv, grid) });
+  if (!sources.some((s) => s.ok)) throw new Error("No fire data source answered");
   const cells = [...grid.values()].map((b): Cell => [+(b.lon / b.n).toFixed(2), +(b.lat / b.n).toFixed(2), b.n, Math.round(b.frp)]);
-  return { updated, satellites, count: cells.reduce((a, c) => a + c[2], 0), cells };
+  return { updated: sources.map((s) => s.newest).sort().at(-1)!, fetched: new Date().toISOString(), sources, count: sources.reduce((a, s) => a + s.kept, 0), cells };
 }
 
 let held: { at: number; data: Promise<Fires> } | undefined;

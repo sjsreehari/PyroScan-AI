@@ -51,7 +51,7 @@ export default function PlaceSearch({ onPick }: { onPick: (p: Place) => void }) 
             if (e.key === "Enter" && hits.length) pick(hits[Math.max(0, active)]);
             if (e.key === "Escape") { setQ(""); setHits([]); }
           }} />
-        <button type="button" onClick={locate}>Use my location</button>
+        <button type="button" onClick={locate}>My location</button>
       </div>
       <ul id={list} role="listbox" aria-label="Places" hidden={!hits.length}>
         {hits.map((h, i) => (

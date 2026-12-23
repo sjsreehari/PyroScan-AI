@@ -8,10 +8,13 @@ export const maxDuration = 60;
 export const dynamic = "force-dynamic";
 
 export async function GET() {
+  const start = Date.now();
+  let ms = 0;
   try {
-    const [weather, fires] = await Promise.all([assessPoints(REGIONS, { cache: "no-store" }), getFires().catch(() => null)]);
+    const [weather, fires] = await Promise.all([assessPoints(REGIONS, { cache: "no-store" }).then((w) => { ms = Date.now() - start; return w; }), getFires().catch(() => null)]);
     return cached({
       generated: new Date().toISOString(),
+      weather: { ms, places: REGIONS.length, days: weather[0].history.length },
       regions: REGIONS.map((r, i) => ({
         ...r,
         prediction: ratingById(weather[i].today.rating).label,

@@ -1,16 +1,17 @@
 # PyroScan AI
 
-Forest fire danger for any place on Earth, next to every fire satellites saw in the last 24 hours.
+Global wildfire monitoring: satellite fire detections and a fire danger forecast for any place on Earth.
 
 **Live: https://pyroscan-ai.vercel.app**
 
-![PyroScan showing a world map of fire detections beside a fire danger sign](docs/screenshot.jpg)
+![PyroScan showing a world map of fire detections beside the danger rating for a place](docs/screenshot.jpg)
 
 ## What it does
 
 - **Maps active fires.** Satellite detections from NASA for the past day, refreshed every half hour.
 - **Rates the danger.** Search for a place, tap the map or use your location to see today's rating and the next five days.
-- **Explains itself.** Each rating says what raised it or held it down, and shows the numbers behind it.
+- **Explains itself.** Each rating shows its 90-day trend and the full calculation, from noon weather to the final index.
+- **Shows its pipeline.** Row counts, timings and status for every processing step in the latest run.
 - **Watches eight regions**, sorted with the most dangerous first.
 - **Has an open JSON API** and needs no keys to run.
 
@@ -34,11 +35,14 @@ The code is in [`src/lib/fwi.ts`](src/lib/fwi.ts). Tests check it against the wo
 
 ```mermaid
 flowchart LR
-  B[Browser] --> C[Vercel CDN]
-  C -->|cache expired| F[Next.js API routes]
-  F --> N[NASA FIRMS CSV files]
-  F --> O[Open-Meteo weather]
-  B -.->|only if the API can't get weather| O
+  subgraph Satellite
+    S1["Ingest<br>NASA FIRMS, 2 satellites"] --> S2["Filter<br>drop low confidence"] --> S3["Grid<br>quarter-degree cells"]
+  end
+  subgraph Weather
+    W1["Ingest<br>Open-Meteo, 90 days hourly"] --> W2["Reduce<br>local noon readings"] --> W3["Model<br>Fire Weather Index"]
+  end
+  S3 --> R["Rate<br>EFFIS bands, fires within 100 km"]
+  W3 --> R --> A["Serve<br>JSON API on Vercel CDN"] --> U[Web app]
 ```
 
 - API answers are cached on the CDN, so visitors share one refresh. The last good answer is served while a new one is fetched.

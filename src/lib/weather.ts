@@ -6,7 +6,7 @@ export const FORECAST_DAYS = 6;
 const SNOW_M = 0.02;
 
 export type Day = { date: string; fwi: number; rating: RatingId; snow: boolean; temp: number; rh: number; wind: number; rain: number };
-export type Assessment = { today: Day; days: Day[]; codes: Omit<Fwi, "fwi">; dryDays: number; reason: string };
+export type Assessment = { today: Day; days: Day[]; codes: Omit<Fwi, "fwi">; dryDays: number; reason: string; /** Index for each past day, oldest first, ending today. */ history: number[] };
 
 export type Hourly = {
   utc_offset_seconds: number;
@@ -50,7 +50,7 @@ export function noons({ hourly: h }: Hourly): NoonDay[] {
 export function assess(data: Hourly, lat: number, now = new Date()): Assessment {
   const today = new Date(now.getTime() + data.utc_offset_seconds * 1000).toISOString().slice(0, 10);
   let codes: Codes = START, last: Fwi | undefined, dry = 0, dryDays = 0;
-  const days: Day[] = [];
+  const days: Day[] = [], history: number[] = [];
   for (const n of noons(data)) {
     let fwi = 0;
     if (n.snow) codes = START; // fuel under snow does not dry; start afresh when it melts
@@ -60,6 +60,7 @@ export function assess(data: Hourly, lat: number, now = new Date()): Assessment 
       fwi = r.fwi;
       if (n.date <= today) last = r;
     }
+    if (n.date <= today) history.push(round(fwi));
     dry = n.rain < 1 ? dry + 1 : 0;
     if (n.date <= today) dryDays = dry;
     if (n.date >= today) days.push({ date: n.date, fwi: round(fwi), rating: ratingOf(fwi).id, snow: n.snow, temp: round(n.temp), rh: Math.round(n.rh), wind: Math.round(n.wind), rain: round(n.rain) });
@@ -71,6 +72,7 @@ export function assess(data: Hourly, lat: number, now = new Date()): Assessment 
     days: days.slice(0, FORECAST_DAYS),
     codes: { ffmc: round(c.ffmc), dmc: round(c.dmc), dc: round(c.dc), isi: round(c.isi), bui: round(c.bui) },
     dryDays,
+    history,
     reason: explain(days[0], dryDays, c.dc),
   };
 }

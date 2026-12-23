@@ -4,8 +4,11 @@ import { firesNear, type Fires } from "@/lib/fires";
 import { ratingById } from "@/lib/rating";
 import { REGIONS, type Place } from "@/lib/regions";
 import { assessPoints, type Assessment, type Day } from "@/lib/weather";
-import DangerSign from "./DangerSign";
+import Chain from "./Chain";
+import Pipeline, { type Weather } from "./Pipeline";
 import PlaceSearch from "./PlaceSearch";
+import Scale from "./Scale";
+import Trend from "./Trend";
 import WorldMap from "./WorldMap";
 
 async function get<T>(url: string): Promise<T> {
@@ -16,7 +19,7 @@ async function get<T>(url: string): Promise<T> {
 
 // The server shares one free weather quota between all visitors. If it runs out,
 // the same calculation runs here with the visitor's own quota.
-const loadRegions = () => get<{ regions: Assessment[] }>("/api/v1/predictions").then((r) => r.regions).catch(() => assessPoints(REGIONS));
+const loadRegions = () => get<{ regions: Assessment[]; weather: Weather | null }>("/api/v1/predictions").catch(async () => ({ regions: await assessPoints(REGIONS), weather: null }));
 const loadPlace = (p: Place) => get<Assessment>(`/api/v1/risk?lat=${p.lat.toFixed(2)}&lon=${p.lon.toFixed(2)}`).catch(() => assessPoints([p]).then((a) => a[0]));
 
 const weekday = (d: string, i: number) => (i ? new Date(`${d}T12:00Z`).toLocaleDateString("en", { weekday: "short", timeZone: "UTC" }) : "Today");
@@ -44,13 +47,14 @@ function Outlook({ days }: { days: Day[] }) {
 export default function Dashboard() {
   const [fires, setFires] = useState<Fires | null>(null), [firesDown, setFiresDown] = useState(false);
   const [regions, setRegions] = useState<Assessment[] | null>(null), [regionsDown, setRegionsDown] = useState(false);
+  const [weather, setWeather] = useState<Weather | null>(null);
   const [chosen, setChosen] = useState<Place>(REGIONS[0]);
   const [other, setOther] = useState<{ id: string; data: Assessment | null; down?: boolean } | null>(null);
   const touched = useRef(false), panel = useRef<HTMLElement>(null);
 
   const load = useCallback(() => {
     setRegionsDown(false); setFiresDown(false);
-    loadRegions().then(setRegions, () => setRegionsDown(true));
+    loadRegions().then((r) => { setRegions(r.regions); setWeather(r.weather); }, () => setRegionsDown(true));
     get<Fires>("/api/v1/fires").then(setFires, () => setFiresDown(true));
   }, []);
 
@@ -64,7 +68,7 @@ export default function Dashboard() {
       const done = (data: Assessment | null) => setOther((o) => (o?.id === p.id ? { id: p.id, data, down: !data } : o));
       loadPlace(p).then(done, () => done(null));
     }
-    if (scroll && matchMedia("(max-width: 899px)").matches) panel.current?.scrollIntoView({ behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth", block: "start" });
+    if (scroll && matchMedia("(max-width: 999px)").matches) panel.current?.scrollIntoView({ behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth", block: "start" });
   }, []);
 
   useEffect(() => {
@@ -86,68 +90,72 @@ export default function Dashboard() {
   const near = (p: Place) => (fires ? firesNear(fires.cells, p.lat, p.lon) : null);
   const nearby = near(chosen);
 
+  const high = regions?.filter((r) => ["high", "very-high", "extreme"].includes(r.today.rating)).length;
+  const strongest = fires?.cells.reduce((a, c) => Math.max(a, c[3]), 0);
+  const smooth = () => (matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth") as ScrollBehavior;
+
   return (
     <>
-      <div className="stage">
-        <section className="world" aria-label="Fire map">
-          <div className="lede">
-            <h1>Where the world is burning, and where it could</h1>
-            <p aria-live="polite">
-              {fires ? <>Satellites picked up <strong>{fires.count.toLocaleString("en")}</strong> fire detections in the last 24 hours. The newest was {ago(fires.updated)}.</>
-                : firesDown ? "NASA’s fire feed isn’t answering, so the map has no fires on it right now. Ratings still work."
-                : "Loading the last 24 hours of satellite fire detections…"}
-            </p>
-          </div>
+      <section className="head wrap">
+        <div>
+          <h1>Global wildfire monitor</h1>
+          <p>Satellite fire detections and fire danger for any place on Earth.</p>
+        </div>
+        <p className="live" role="status"><i className={fires && regions ? "up" : firesDown || regionsDown ? "down" : "wait"} />
+          {firesDown && regionsDown ? "Data feeds are offline" : firesDown ? "Fire feed offline, ratings working" : regionsDown ? "Weather feed offline, fires working" : fires && regions ? "All feeds working" : "Connecting to data feeds"}</p>
+      </section>
+
+      <dl className="stats wrap">
+        <div><dt>Detections, 24 hours</dt><dd>{fires ? fires.count.toLocaleString("en") : "–"}</dd></div>
+        <div><dt>Latest satellite pass</dt><dd>{fires ? ago(fires.updated) : "–"}</dd></div>
+        <div><dt>Strongest detection</dt><dd>{strongest !== undefined ? `${strongest.toLocaleString("en")} MW` : "–"}</dd></div>
+        <div><dt>Watched regions at high or above</dt><dd>{high !== undefined ? `${high} of ${REGIONS.length}` : "–"}</dd></div>
+      </dl>
+
+      <div className="stage wrap" id="map">
+        <section className="panel world" aria-label="Fire map">
           <WorldMap cells={fires?.cells ?? null} chosen={chosen} onPick={choose}
             markers={ranked.map((r) => ({ ...r, rating: r.data?.today.rating ?? null }))}
             onPoint={(lat, lon) => choose({ id: `p${lat.toFixed(2)},${lon.toFixed(2)}`, name: "Chosen point", area: "", lat, lon })} />
+          <p className="tip">{firesDown ? <>NASA’s fire feed isn’t answering. <button className="link" onClick={load}>Try again</button></> : "Select anywhere on the map to rate that point."}</p>
         </section>
 
-        <section id="place" className="board" ref={panel} aria-label="Fire danger for the chosen place">
+        <section id="place" className="panel place" ref={panel} aria-label="Fire danger for the chosen place">
           <PlaceSearch onPick={choose} />
-          <DangerSign fwi={data?.today.fwi ?? null} rating={data?.today.rating ?? null} />
-          <div className="verdict" aria-live="polite">
-            <h2>{chosen.name}</h2>
-            <p className="where">{chosen.area || coords(chosen)}</p>
+          <div aria-live="polite">
+            <div className="who"><div><h2>{chosen.name}</h2><p>{chosen.area || coords(chosen)}</p></div>{data && <p className={`tag ${data.today.rating}`}>{ratingById(data.today.rating).label}</p>}</div>
             {data ? (
               <>
-                <p className="say">Fire danger today is <strong>{ratingById(data.today.rating).label.toLowerCase()}</strong>, with an index of {data.today.fwi}.</p>
+                <p className="index"><b>{data.today.fwi}</b> fire weather index today</p>
+                <Scale fwi={data.today.fwi} rating={data.today.rating} />
                 <p>{data.reason}</p>
                 <p>{nearby === null ? "" : nearby === 0 ? "No fires detected within 100 km in the last 24 hours." : `${nearby.toLocaleString("en")} fire detection${nearby === 1 ? "" : "s"} within 100 km in the last 24 hours.`}</p>
               </>
             ) : down ? <p>The weather service isn’t answering. <button className="link" onClick={() => (isRegion ? load() : choose(chosen))}>Try again</button></p>
-              : <p>Working out the rating from 90 days of weather…</p>}
+              : <p>Calculating from 90 days of weather…</p>}
           </div>
           {data && <Outlook days={data.days} />}
-          {data && (
-            <details>
-              <summary>The numbers behind it</summary>
-              <dl>
-                <div><dt>Noon temperature</dt><dd>{data.today.temp} °C</dd></div>
-                <div><dt>Humidity</dt><dd>{data.today.rh}%</dd></div>
-                <div><dt>Wind</dt><dd>{data.today.wind} km/h</dd></div>
-                <div><dt>Rain in 24 hours</dt><dd>{data.today.rain} mm</dd></div>
-                <div><dt>Litter dryness (FFMC)</dt><dd>{data.codes.ffmc}</dd></div>
-                <div><dt>Topsoil dryness (DMC)</dt><dd>{data.codes.dmc}</dd></div>
-                <div><dt>Deep drought (DC)</dt><dd>{data.codes.dc}</dd></div>
-                <div><dt>Likely spread (ISI)</dt><dd>{data.codes.isi}</dd></div>
-                <div><dt>Fuel to burn (BUI)</dt><dd>{data.codes.bui}</dd></div>
-              </dl>
-            </details>
-          )}
         </section>
       </div>
 
-      <section id="regions" className="regions">
-        <h2>Eight regions, most dangerous first</h2>
-        <ul>
+      {data && (
+        <section className="detail wrap" aria-label={`Analysis for ${chosen.name}`}>
+          <div className="panel"><Trend data={data} /></div>
+          <div className="panel"><h3>How today’s index for {chosen.name} was calculated</h3><Chain data={data} /></div>
+        </section>
+      )}
+
+      <section id="regions" className="block wrap">
+        <h2>Watched regions</h2>
+        <ul className="panel regions">
           {ranked.map((r) => {
             const n = near(r);
             return (
               <li key={r.id}>
-                <button onClick={() => { choose(r, false); panel.current?.scrollIntoView({ behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth", block: "nearest" }); }} aria-pressed={r.id === chosen.id}>
+                <button onClick={() => { choose(r, false); panel.current?.scrollIntoView({ behavior: smooth(), block: "nearest" }); }} aria-pressed={r.id === chosen.id}>
                   <span className="name"><b>{r.name}</b> {r.area}</span>
                   <span className={`tag ${r.data?.today.rating ?? ""}`}>{r.data ? ratingById(r.data.today.rating).label : regionsDown ? "No data" : "Loading"}</span>
+                  <span className="fwi">{r.data ? (r.data.today.snow ? "Snow" : `Index ${r.data.today.fwi}`) : ""}</span>
                   <span className="bars" aria-hidden="true">{r.data?.days.map((d) => <i key={d.date} className={d.rating} style={{ height: `${Math.max(8, Math.min(100, d.fwi * 1.6))}%` }} />)}</span>
                   <span className="near">{n === null ? "" : `${n.toLocaleString("en")} detection${n === 1 ? "" : "s"} nearby`}</span>
                 </button>
@@ -155,7 +163,13 @@ export default function Dashboard() {
             );
           })}
         </ul>
-        <p className="key">Bars show the index for today and the next five days.</p>
+        <p className="key">Bars show today and the next five days.</p>
+      </section>
+
+      <section id="pipeline" className="block wrap">
+        <h2>Data pipeline</h2>
+        <p className="lead">Every figure on this page passes through these steps. The numbers are from the latest run. Select a step to see what it does.</p>
+        <Pipeline fires={fires} firesDown={firesDown} regions={regions} regionsDown={regionsDown} weather={weather} />
       </section>
     </>
   );

@@ -27,6 +27,8 @@ describe("weather", () => {
     expect(wet.today.fwi).toBeLessThan(1);
     expect(dry.days).toHaveLength(6);
     expect(dry.dryDays).toBe(31);
+    expect(dry.history).toHaveLength(31);
+    expect(dry.history.at(-1)).toBe(dry.today.fwi);
   });
   it("treats snow cover as no danger", () => {
     const a = assess(hourly("2026-01-01", 36, () => ({ t: -20, s: 0.4 })), 60, now);
@@ -45,7 +47,7 @@ describe("fires", () => {
 10.13,20.13,300,0.4,0.4,2026-01-30,1400,N,low,2.0NRT,280,1,D`;
   it("groups detections and drops low confidence", () => {
     const grid = new Map();
-    expect(addCsv(csv, grid)).toBe("2026-01-30T13:12:00Z");
+    expect(addCsv(csv, grid)).toEqual({ newest: "2026-01-30T13:12:00Z", rows: 3, kept: 2 });
     expect([...grid.values()]).toEqual([expect.objectContaining({ n: 2, frp: 12.4 })]);
   });
   it("counts within 100 km, across the date line too", () => {

@@ -1,9 +1,9 @@
 import type { Metadata, Viewport } from "next";
-import "@fontsource-variable/national-park/index.css";
+import "@fontsource-variable/instrument-sans/index.css";
 import "./globals.css";
 
 const host = process.env.VERCEL_PROJECT_PRODUCTION_URL;
-const title = "PyroScan: forest fire danger, today and the next five days";
+const title = "PyroScan: wildfire monitoring and fire danger forecasts";
 const description = "A live world map of satellite fire detections, with a forest fire danger rating for any place on Earth. Open data, open method.";
 
 export const metadata: Metadata = {
@@ -16,7 +16,7 @@ export const metadata: Metadata = {
   twitter: { card: "summary_large_image", title, description },
 };
 
-export const viewport: Viewport = { themeColor: "#43291a" };
+export const viewport: Viewport = { themeColor: "#0d1520" };
 
 export default function Layout({ children }: { children: React.ReactNode }) {
   return <html lang="en"><body>{children}</body></html>;
