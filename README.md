@@ -45,6 +45,8 @@ flowchart LR
   W3 --> R --> A["Serve<br>JSON API on Vercel CDN"] --> U[Web app]
 ```
 
+![The pipeline view, with row counts and timings from the latest run](docs/pipeline.jpg)
+
 - API answers are cached on the CDN, so visitors share one refresh. The last good answer is served while a new one is fetched.
 - Fire detections are grouped into quarter-degree cells on the server, which keeps the map quick on a phone.
 - If the server's weather quota runs out, the browser runs the same calculation itself.
