@@ -54,9 +54,9 @@ h2 { font-size: clamp(1.6rem, 3vw, 2.1rem); }
 .verdict { margin-top: .9rem; } .verdict h2 { font-size: 1.75rem; } .verdict p { margin-top: .5rem; } .verdict .where { margin-top: .1rem; color: var(--cream-soft); }
 .verdict .say { font-size: 1.2rem; } .link { background: none; border: 0; padding: .4rem 0; text-decoration: underline; font-weight: 650; }
 .outlook { display: grid; grid-template-columns: repeat(6, 1fr); gap: 3px; list-style: none; padding: 0; margin-top: 1.1rem; }
-.outlook li { background: var(--c); color: var(--on); padding: .45rem .2rem .5rem; text-align: center; line-height: 1.2; min-width: 0; display: flex; flex-direction: column; }
+.outlook li { background: var(--c); color: var(--on); padding: .45rem 0 .5rem; text-align: center; line-height: 1.2; min-width: 0; display: flex; flex-direction: column; }
 .outlook li:first-child { border-radius: 4px 0 0 4px; } .outlook li:last-child { border-radius: 0 4px 4px 0; }
-.outlook span, .outlook small { font-size: .85rem; } .outlook b { font-size: .84rem; margin: .15rem 0; min-height: 2.4em; display: grid; place-items: center; overflow-wrap: anywhere; }
+.outlook span, .outlook small { font-size: .85rem; } .outlook b { font-size: .8rem; letter-spacing: -.01em; margin: .15rem 0; min-height: 2.4em; display: grid; place-items: center; overflow-wrap: anywhere; }
 details { margin-top: 1rem; } summary { cursor: pointer; font-weight: 650; padding: .4rem 0; }
 dl { margin-top: .3rem; } dl div { display: flex; justify-content: space-between; gap: 1rem; padding: .35rem 0; border-top: 1px solid #6a4a33; } dd { margin: 0; font-weight: 650; font-variant-numeric: tabular-nums; }
 

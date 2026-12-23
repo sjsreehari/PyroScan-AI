@@ -1,0 +1,1 @@
+PyroScan: a world map of satellite fire detections beside a fire danger sign
